@@ -997,11 +997,52 @@ function Set-LabelCellBorder ($Range) {
     }
 }
 
-# Print setup shared by the label tabs: one 3.5 x 1.125 in label per page, margins 0, fit all columns on one page.
+# Label printer defaults: DYMO LabelWriter 450, paper "30277 File Folder (2 up)" (1.13 x 3.43 in).
+$script:LabelPrinterName = "DYMO LabelWriter 450"
+$script:LabelPaperName   = "30277*"
+
+# Selects the Dymo as Excel's active printer (Excel wants "<name> on NeXX:", where NeXX varies per PC, so try them).
+# Returns $true when the Dymo is active. Best effort: a missing Dymo only produces a warning.
+function Set-LabelPrinter {
+    param($Excel)
+    try {
+        if ($Excel.ActivePrinter -like "$($script:LabelPrinterName)*") { return $true }
+        $names = @(Get-CimInstance Win32_Printer -ErrorAction Stop | Where-Object { $_.Name -like "$($script:LabelPrinterName)*" } | ForEach-Object { $_.Name })
+        foreach ($n in $names) {
+            foreach ($i in 0..99) {
+                try { $Excel.ActivePrinter = ("{0} on Ne{1:00}:" -f $n, $i); return $true } catch { }
+            }
+        }
+    } catch { }
+    return $false
+}
+
+# Finds the driver's "30277 File Folder (2 up)" paper size and returns its paper id (0 when not found).
+function Get-LabelPaperId {
+    try {
+        Add-Type -AssemblyName System.Drawing
+        $pd = New-Object System.Drawing.Printing.PrinterSettings
+        $pd.PrinterName = $script:LabelPrinterName
+        if (-not $pd.IsValid) { return 0 }
+        $hit = $pd.PaperSizes | Where-Object { $_.PaperName -like $script:LabelPaperName } | Select-Object -First 1
+        if ($hit) { return [int]$hit.RawKind }
+    } catch { }
+    return 0
+}
+
+# Print setup shared by the label tabs: DYMO LabelWriter 450, 30277 File Folder (2 up) paper, landscape,
+# margins 0, fit all columns on one page. The print area limits printing to the labels only.
 function Set-LabelPrintSetup {
     param($Sheet, [string]$LastCol, [int]$RowsPerLabel, [int]$LabelCount)
     try {
+        $dymoOk = Set-LabelPrinter -Excel $Sheet.Application
+        if (-not $dymoOk) { Write-Log "$($Sheet.Name): DYMO LabelWriter 450 not found; select it as the printer yourself." "Yellow" }
         $ps = $Sheet.PageSetup
+        if ($dymoOk) {
+            $paperId = Get-LabelPaperId
+            if ($paperId -gt 0) { try { $ps.PaperSize = $paperId } catch { Write-Log "$($Sheet.Name): could not select paper '30277 File Folder (2 up)' ($($_.Exception.Message))." "Yellow" } }
+            else { Write-Log "$($Sheet.Name): paper '30277 File Folder (2 up)' not offered by the Dymo driver; choose it in Page Setup." "Yellow" }
+        }
         $ps.PrintArea = "`$A`$1:`$$LastCol`$$($RowsPerLabel * $LabelCount)"
         $ps.Orientation = 2                      # landscape: the long side (3.5 in) is the width
         $ps.LeftMargin = 0; $ps.RightMargin = 0
@@ -1018,7 +1059,7 @@ function Set-LabelPrintSetup {
         $ps.FitToPagesTall = $false
     }
     catch {
-        Write-Log "$($Sheet.Name) tab built, but page setup failed (is a printer installed? select the Dymo and set the page to 3.5 x 1.125 in): $($_.Exception.Message)" "Yellow"
+        Write-Log "$($Sheet.Name) tab built, but page setup failed (is a printer installed? select the DYMO LabelWriter 450 and paper 30277 File Folder (2 up)): $($_.Exception.Message)" "Yellow"
     }
 }
 
@@ -7526,7 +7567,7 @@ if ($requiredAssmPath) {
                 $line1 = (@($ourJobNumber, $l.TL, $l.Sequence) | Where-Object { $_ }) -join " - "
                 Write-Log "  Label: $line1 | $($l.Notes) | $($l.DueDate)" "Cyan"
             }
-            Write-Log "Folder Labels tab ready: $($labelData.Count) label(s). Print that tab on the Dymo (3.5 x 1.125 in)." "Green"
+            Write-Log "Folder Labels tab ready: $($labelData.Count) label(s). Print that tab on the DYMO LabelWriter 450 (30277 File Folder, 2 up)." "Green"
             [void](Add-TlLabelSheet -Workbook $workbook -TLs $tlLabelData -AllTLs $allWorkbookTLs)
             Write-Log "TL Labels tab ready: $($tlLabelData.Count) label(s) (one per transmittal)." "Green"
         }

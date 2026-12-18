@@ -10,7 +10,7 @@ The workbook has seven tabs. You type on three of them (**Sheet1**, **TL Notes**
 
 ![Blank Sheet1](images/ra-blank-sheet1.png)
 
-A table with one column per transmittal. It holds **40** TLs. Unused columns have an **orange** header called `Column1`, `Column2`...
+A table with one column per transmittal. It holds **350** TLs. Unused columns have an **orange** header called `Column1`, `Column2`...
 
 **To add a TL:**
 
@@ -37,7 +37,7 @@ Workbooks made before December 2026 hold only **20** TLs. Once all 20 headers ar
 powershell -ExecutionPolicy Bypass -File Upgrade-RequiredAssm.ps1 -Path "C:\...\12345 REQUIRED ASSM.xlsx"
 ```
 
-It widens Sheet1 to 40 TL columns (the new ones are orange like the rest), adds the **Revision Train** tab if the workbook does not have it, leaves your data, TL Notes and Exceptions alone, and puts a copy of the file as it was into an `_old versions` folder next to it. Run it again any time; a workbook that is already up to date is left unchanged. New blank workbooks (menu `3`) already have 40 columns and the Revision Train tab.
+It widens Sheet1 to 350 TL columns (the new ones are orange like the rest), adds the **Revision Train** tab if the workbook does not have it, leaves your data, TL Notes and Exceptions alone, and puts a copy of the file as it was into an `_old versions` folder next to it. Run it again any time; a workbook that is already up to date is left unchanged. New blank workbooks (menu `3`) already have 350 columns and the Revision Train tab.
 
 KISS picks up the newest `... REQUIRED ASSM.xlsx` in the job folder but ignores anything inside a folder called `_old versions`. Keep one current `<job> REQUIRED ASSM.xlsx` per job and move retired copies there.
 

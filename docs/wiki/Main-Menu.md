@@ -11,7 +11,7 @@ The line near the bottom (`Folder: ...`) is the folder KISS is working in. Every
 | `1` | Build the job paperwork | Reads the `.kss` files and builds the BOM workbook, folder labels, work orders, QPR sheets, filtered `.kss` and shop scripts. See [Build the Job Paperwork](Build-the-Job-Paperwork) | A new job, or rebuilding a job from scratch |
 | `U` | Update a job already built | Same as 1 plus a comparison with the job's existing BOM workbook; keeps your hand edits. See [Update Mode](Update-Mode) | A TL or revision arrived for a job that already has a BOM workbook |
 | `2` | Soundwall post schedule | Turns a post-schedule CSV into a KSS file, then the same workbook. See [Soundwall CSV](Soundwall-CSV) | A soundwall job that comes as a CSV, not a `.kss` |
-| `3` | New blank Required Assm workbook | Writes an empty `<job> REQUIRED ASSM.xlsx` to fill in (40 TL columns and the Revision Train tab). See [Required Assm Workbook](Required-Assm-Workbook) | Starting a new job, before you have a workbook |
+| `3` | New blank Required Assm workbook | Writes an empty `<job> REQUIRED ASSM.xlsx` to fill in (350 TL columns and the Revision Train tab). See [Required Assm Workbook](Required-Assm-Workbook) | Starting a new job, before you have a workbook |
 | `H` | Getting started guide | Opens `docs\GETTING-STARTED.md` | You want the short guide |
 | `Q` | Quit | Closes KISS | Done |
 

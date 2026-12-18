@@ -18,6 +18,14 @@
 | Typing script types in the wrong place | Focus moved off the ProNest cell | Close the script window, click the first cell, run again |
 | Weights look far too small | KISS read a cost code as the weight (files with no weights) | Run with `-StandardWeight`, and spot-check |
 
+## Updating KISS
+
+Each time `Parse-KSS.ps1` starts it checks GitHub for a newer version (a few bytes, 5 second limit; nothing to install, no git needed). If there is one it asks `Update now? [Y]es (default) / [N]o`. Yes downloads the new script, checks it, keeps the old one in an `_old versions` folder next to it, replaces it (and `Upgrade-RequiredAssm.ps1`), then asks you to start KISS again. No internet, or any problem: KISS just carries on. To switch the check off, set the environment variable `KISS_NO_UPDATE=1`.
+
+## Long file names
+
+Up to five transmittals are spelled out in output names (`TL12_TL17_TL27`). With more than five the name is the first TL and the last number: `TL202-594`. This applies to the BOM workbook, the filtered `.kss` and the shop scripts, so names stay short enough for Windows.
+
 ## Things that fail quietly (check them)
 
 - A `D` line with a non-integer quantity or fewer than 10 fields is skipped without a warning.

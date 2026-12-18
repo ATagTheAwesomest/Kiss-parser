@@ -29,6 +29,39 @@ trap {
     exit 1
 }
 
+# --- AUTO UPDATE ---
+# Looks at tools/version.txt on GitHub (a few bytes, 5 second limit, nothing installed: plain HTTPS from PowerShell). If the number is
+# higher than this script's, offers to replace this file (and Upgrade-RequiredAssm.ps1 next to it), keeping the old one in "_old versions".
+# No internet, no GitHub or a refusal: the run just goes on. Skip it with the environment variable KISS_NO_UPDATE=1.
+$script:KissVersion = 2
+try {
+    if ($PSCommandPath -and -not $env:KISS_NO_UPDATE) {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $rawBase = 'https://raw.githubusercontent.com/ATagTheAwesomest/Kiss-parser/HEAD/tools'
+        $remoteVersion = [int](("$((Invoke-WebRequest -Uri "$rawBase/version.txt" -UseBasicParsing -TimeoutSec 5).Content)").Trim())
+        if ($remoteVersion -gt $script:KissVersion) {
+            Microsoft.PowerShell.Utility\Write-Host ""
+            Microsoft.PowerShell.Utility\Write-Host "  A newer KISS is available (version $remoteVersion, this is $($script:KissVersion))." -ForegroundColor Yellow
+            $ans = (Microsoft.PowerShell.Utility\Read-Host "  Update now? [Y]es (default) / [N]o").Trim()
+            if ($ans -notmatch '^(n|no)$') {
+                $dir = Split-Path -Parent $PSCommandPath
+                $tmp = Join-Path ([IO.Path]::GetTempPath()) "Parse-KSS-new.ps1"
+                Invoke-WebRequest -Uri "$rawBase/Parse-KSS.ps1" -OutFile $tmp -UseBasicParsing -TimeoutSec 60
+                $perr = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($tmp, [ref]$null, [ref]$perr)
+                if ($perr.Count -gt 0) { throw "the downloaded file did not check out" }
+                $old = Join-Path $dir '_old versions'
+                New-Item -ItemType Directory -Force -Path $old | Out-Null
+                Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $old ("Parse-KSS (version $($script:KissVersion), {0:yyyyMMdd-HHmmss}).ps1" -f (Get-Date)))
+                Copy-Item -LiteralPath $tmp -Destination $PSCommandPath -Force
+                try { Invoke-WebRequest -Uri "$rawBase/Upgrade-RequiredAssm.ps1" -OutFile (Join-Path $dir 'Upgrade-RequiredAssm.ps1') -UseBasicParsing -TimeoutSec 30 } catch { }
+                Microsoft.PowerShell.Utility\Write-Host "  Updated to version $remoteVersion. Close this window and start KISS again." -ForegroundColor Green
+                Microsoft.PowerShell.Utility\Read-Host "  Press Enter to close" | Out-Null
+                exit 0
+            }
+        }
+    }
+}
+catch { }
 # --- EXCEL "BUSY" RETRY ---
 # Excel answers any call that arrives while it is loading a file (a OneDrive file that is still downloading, a workbook that is
 # recalculating) with "Call was rejected by callee" (RPC_E_CALL_REJECTED). Without this filter the script gives up on the first
@@ -7279,10 +7312,8 @@ function Write-FilteredAssemblyKssFile ($MasterData, $AssemblyDrawings, $Project
     $safeProjectName = $ProjectName -replace '[\\/:*?"<>|]', '_'
     $tlNamePart = ""
     if (@($TLs).Count -gt 0) {
-        $tlNamePart = " - " + (@($TLs) -join "_")
-        if (($safeProjectName.Length + $jobNumber.Length + $tlNamePart.Length + 35) -gt 220) {
-            $tlNamePart = " - $(@($TLs)[0])-$(@($TLs)[-1])"
-        }
+        $tlNamePart = " - " + (Get-TlFileLabel $TLs)
+
     }
     $outPath = Join-Path (Get-Location) "$safeProjectName - Job $JobNumber$tlNamePart - Filtered Assemblies.kss"
     [System.IO.File]::WriteAllLines($outPath, $lines, [System.Text.Encoding]::ASCII)
@@ -7348,6 +7379,12 @@ function Get-EditState {
 }
 
 # Saved as a hidden file with its own extension, so it is never mistaken for the KISS (.kss) file.
+# Transmittal list for a file name: up to 5 are spelled out (TL12_TL17_TL27); more become first-last (TL202-594) so the name stays short.
+function Get-TlFileLabel ($TLs) {
+    $a = @($TLs)
+    if ($a.Count -le 5) { return ($a -join '_') }
+    return "$($a[0])-$(("$($a[-1])" -replace '^TLR?', ''))"
+}
 function Get-KissStatePath ([string]$WorkbookPath) { return [System.IO.Path]::ChangeExtension($WorkbookPath, '.kiss-state') }
 
 # The "last build" record saved next to every workbook: which .kss files were used and what the inputs said then.
@@ -10578,10 +10615,8 @@ Write-Log "Finalizing and saving workbook..."
 $safeProjectName = $projectName -replace '[\\/:*?"<>|]', '_'
 $tlNamePart = ""
 if ($allTLs.Count -gt 0) {
-    $tlNamePart = " - " + ($allTLs -join "_")
-    if (((Get-Location).Path.Length + $safeProjectName.Length + $jobNumber.Length + $tlNamePart.Length) -gt 220) {
-        $tlNamePart = " - $($allTLs[0])-$($allTLs[$allTLs.Count - 1]) ($($allTLs.Count) TLs)"
-    }
+    $tlNamePart = " - " + (Get-TlFileLabel $allTLs)
+
 }
 $exportPath = Join-Path (Get-Location) "$safeProjectName - Job $jobNumber$tlNamePart BOM.xlsx"
 
@@ -10649,8 +10684,8 @@ $plateRows = @(foreach ($item in @($masterData | Where-Object { $_.Category -eq 
         Qty = [int][Math]::Round([double]$item.Qty)
     }
 })
-$scriptLabel = if ($allTLs.Count -gt 0) { ($allTLs -join '_') } else { "ALL-KSS" }
-if ($scriptLabel.Length -gt 60) { $scriptLabel = "$($allTLs[0])-$($allTLs[-1])" }
+$scriptLabel = if ($allTLs.Count -gt 0) { Get-TlFileLabel $allTLs } else { "ALL-KSS" }
+
 $scriptLabel = $scriptLabel -replace '[\\/:*?"<>|]', '_'
 $shopScriptSet = Write-ShopScripts -PlateRows $plateRows -ProjectName $projectName -JobNumber $jobNumber -Label $scriptLabel
 if ($shopScriptSet) { Write-Log "Shop scripts ready. Run one: it asks which transmittals / sequences you are nesting now." "Green" }

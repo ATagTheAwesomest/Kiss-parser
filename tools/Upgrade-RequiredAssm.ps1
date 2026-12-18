@@ -2,7 +2,7 @@
 Brings an existing "... REQUIRED ASSM.xlsx" up to the current layout, in place:
 
   1. Sheet1 gets room for more transmittals. The first workbooks held exactly 20 TL columns; once all 20 were named there was
-     no orange "Column#" header left to type into. This widens Table1 to -TlColumns columns (default 40) and extends the
+     no orange "Column#" header left to type into. This widens Table1 to -TlColumns columns (default 350) and extends the
      orange / teal colouring to the new columns. A workbook that already has that many columns is left alone.
   2. A "Revision Train" tab is added after "Sequences by TL" when it is missing: every assembly, how many TLs it was issued on,
      and the chain of TLs (TL263 > TLR297). Rows issued more than once are amber. Built by formula from Table1, so it follows
@@ -15,7 +15,7 @@ Usage:  powershell -ExecutionPolicy Bypass -File Upgrade-RequiredAssm.ps1 -Path 
 #>
 param(
     [Parameter(Mandatory)][string]$Path,
-    [int]$TlColumns = 40
+    [int]$TlColumns = 350
 )
 
 $ErrorActionPreference = 'Stop'
@@ -111,6 +111,7 @@ finally {
     [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl)
     if (-not $saved) { Remove-Item -LiteralPath $backup -ErrorAction SilentlyContinue }   # nothing changed or the run failed: no point keeping a copy of the untouched file
 }
+
 
 
 
